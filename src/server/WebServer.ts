@@ -1,0 +1,393 @@
+import express from 'express';
+import { WebSocketServer, WebSocket } from 'ws';
+import * as http from 'http';
+import * as path from 'path';
+import { RoomManager } from '../managers/RoomManager';
+import { GameManager } from '../managers/GameManager';
+import { Message, MessageType, BidType, RoomStatus } from '../types';
+
+/**
+ * Web-based game server with WebSocket support
+ */
+export class WebServer {
+  private app: express.Application;
+  private server: http.Server;
+  private wss: WebSocketServer;
+  private roomManager: RoomManager;
+  private gameManager: GameManager;
+  private clientPlayerMap: Map<WebSocket, string> = new Map();
+  private playerClientMap: Map<string, WebSocket> = new Map();
+
+  constructor() {
+    this.app = express();
+    this.server = http.createServer(this.app);
+    this.wss = new WebSocketServer({ server: this.server });
+    this.roomManager = new RoomManager();
+    this.gameManager = new GameManager();
+    
+    this.setupExpress();
+    this.setupWebSocket();
+  }
+
+  /**
+   * Sets up Express routes
+   */
+  private setupExpress(): void {
+    // Serve static files
+    this.app.use(express.static(path.join(__dirname, '../../public')));
+    
+    // API endpoint to get server info
+    this.app.get('/api/info', (req, res) => {
+      res.json({
+        name: '斗地主游戏服务器',
+        version: '1.0.0',
+        players: this.clientPlayerMap.size,
+        rooms: this.roomManager.getAllRooms().length
+      });
+    });
+
+    // Serve the game page
+    this.app.get('/', (req, res) => {
+      res.sendFile(path.join(__dirname, '../../public/index.html'));
+    });
+  }
+
+  /**
+   * Sets up WebSocket handlers
+   */
+  private setupWebSocket(): void {
+    this.wss.on('connection', (ws: WebSocket) => {
+      console.log('✅ 新的WebSocket连接');
+
+      ws.on('message', (data: string) => {
+        try {
+          const message: Message = JSON.parse(data.toString());
+          this.handleMessage(ws, message);
+        } catch (error) {
+          console.error('❌ 解析消息失败:', error);
+        }
+      });
+
+      ws.on('close', () => {
+        console.log('❌ WebSocket连接关闭');
+        this.handleDisconnect(ws);
+      });
+
+      ws.on('error', (error) => {
+        console.error('❌ WebSocket错误:', error);
+      });
+    });
+  }
+
+  /**
+   * Handles incoming messages
+   */
+  private handleMessage(ws: WebSocket, message: Message): void {
+    console.log(`📨 收到消息: ${message.type}`);
+
+    switch (message.type) {
+      case MessageType.CREATE_ROOM:
+        this.handleCreateRoom(ws, message);
+        break;
+      case MessageType.JOIN_ROOM:
+        this.handleJoinRoom(ws, message);
+        break;
+      case MessageType.LEAVE_ROOM:
+        this.handleLeaveRoom(ws);
+        break;
+      case MessageType.START_GAME:
+        this.handleStartGame(ws);
+        break;
+      case MessageType.BID:
+        this.handleBid(ws, message);
+        break;
+      case MessageType.PLAY_CARDS:
+        this.handlePlayCards(ws, message);
+        break;
+      case MessageType.PASS:
+        this.handlePass(ws);
+        break;
+    }
+  }
+
+  /**
+   * Handles room creation
+   */
+  private handleCreateRoom(ws: WebSocket, message: Message): void {
+    const { playerId, playerName } = message.payload;
+    
+    const room = this.roomManager.createRoom(playerId);
+    this.roomManager.joinRoom(room.id, playerId, playerName);
+    this.clientPlayerMap.set(ws, playerId);
+    this.playerClientMap.set(playerId, ws);
+
+    this.sendToClient(ws, {
+      type: MessageType.ROOM_UPDATE,
+      payload: { room },
+      timestamp: new Date()
+    });
+
+    console.log(`🏠 房间已创建: ${room.id}, 玩家: ${playerName}`);
+  }
+
+  /**
+   * Handles player joining room
+   */
+  private handleJoinRoom(ws: WebSocket, message: Message): void {
+    const { roomId, playerId, playerName } = message.payload;
+
+    const success = this.roomManager.joinRoom(roomId, playerId, playerName);
+    
+    if (success) {
+      this.clientPlayerMap.set(ws, playerId);
+      this.playerClientMap.set(playerId, ws);
+      const room = this.roomManager.getRoom(roomId);
+      
+      this.broadcastToRoom(roomId, {
+        type: MessageType.ROOM_UPDATE,
+        payload: { room },
+        timestamp: new Date()
+      });
+
+      console.log(`👤 玩家加入房间: ${playerName} -> ${roomId}`);
+    } else {
+      this.sendToClient(ws, {
+        type: MessageType.ERROR,
+        payload: { message: '加入房间失败' },
+        timestamp: new Date()
+      });
+    }
+  }
+
+  /**
+   * Handles player leaving room
+   */
+  private handleLeaveRoom(ws: WebSocket): void {
+    const playerId = this.clientPlayerMap.get(ws);
+    if (!playerId) return;
+
+    const room = this.roomManager.getPlayerRoom(playerId);
+    if (!room) return;
+
+    const roomId = room.id;
+    this.roomManager.leaveRoom(roomId, playerId);
+
+    const updatedRoom = this.roomManager.getRoom(roomId);
+    if (updatedRoom) {
+      this.broadcastToRoom(roomId, {
+        type: MessageType.ROOM_UPDATE,
+        payload: { room: updatedRoom },
+        timestamp: new Date()
+      });
+    }
+
+    console.log(`👋 玩家离开房间: ${playerId}`);
+  }
+
+  /**
+   * Handles game start
+   */
+  private handleStartGame(ws: WebSocket): void {
+    const playerId = this.clientPlayerMap.get(ws);
+    if (!playerId) return;
+
+    const room = this.roomManager.getPlayerRoom(playerId);
+    if (!room || room.players.length !== 3) {
+      this.sendToClient(ws, {
+        type: MessageType.ERROR,
+        payload: { message: '需要3名玩家才能开始游戏' },
+        timestamp: new Date()
+      });
+      return;
+    }
+
+    const player = room.players.find(p => p.id === playerId);
+    if (!player?.isHost) {
+      this.sendToClient(ws, {
+        type: MessageType.ERROR,
+        payload: { message: '只有房主可以开始游戏' },
+        timestamp: new Date()
+      });
+      return;
+    }
+
+    this.gameManager.startGame(room);
+    this.roomManager.updateRoomStatus(room.id, RoomStatus.BIDDING);
+
+    this.broadcastToRoom(room.id, {
+      type: MessageType.START_GAME,
+      payload: { room },
+      timestamp: new Date()
+    });
+
+    console.log(`🎮 游戏开始: ${room.id}`);
+  }
+
+  /**
+   * Handles bidding
+   */
+  private handleBid(ws: WebSocket, message: Message): void {
+    const playerId = this.clientPlayerMap.get(ws);
+    if (!playerId) return;
+
+    const room = this.roomManager.getPlayerRoom(playerId);
+    if (!room) return;
+
+    const { bidType } = message.payload;
+    const success = this.gameManager.processBid(room, playerId, bidType as BidType);
+
+    if (success) {
+      this.broadcastToRoom(room.id, {
+        type: MessageType.GAME_STATE_UPDATE,
+        payload: { room },
+        timestamp: new Date()
+      });
+
+      const gameState = room.gameState;
+      if (gameState && gameState.landlordIndex !== null && gameState.currentPlayerIndex === gameState.landlordIndex) {
+        this.roomManager.updateRoomStatus(room.id, RoomStatus.PLAYING);
+        console.log(`🎯 地主确定，游戏开始！`);
+      }
+    }
+  }
+
+  /**
+   * Handles playing cards
+   */
+  private handlePlayCards(ws: WebSocket, message: Message): void {
+    const playerId = this.clientPlayerMap.get(ws);
+    if (!playerId) return;
+
+    const room = this.roomManager.getPlayerRoom(playerId);
+    if (!room) return;
+
+    const { cards } = message.payload;
+    const success = this.gameManager.playCards(room, playerId, cards);
+
+    if (success) {
+      this.broadcastToRoom(room.id, {
+        type: MessageType.GAME_STATE_UPDATE,
+        payload: { room },
+        timestamp: new Date()
+      });
+
+      const result = this.gameManager.checkGameEnd(room);
+      if (result) {
+        this.roomManager.updateRoomStatus(room.id, RoomStatus.FINISHED);
+        this.broadcastToRoom(room.id, {
+          type: MessageType.GAME_END,
+          payload: { result },
+          timestamp: new Date()
+        });
+        console.log(`🏆 游戏结束！获胜方: ${result.winner}`);
+      }
+    } else {
+      this.sendToClient(ws, {
+        type: MessageType.ERROR,
+        payload: { message: '出牌失败' },
+        timestamp: new Date()
+      });
+    }
+  }
+
+  /**
+   * Handles pass
+   */
+  private handlePass(ws: WebSocket): void {
+    const playerId = this.clientPlayerMap.get(ws);
+    if (!playerId) return;
+
+    const room = this.roomManager.getPlayerRoom(playerId);
+    if (!room) return;
+
+    const success = this.gameManager.pass(room, playerId);
+
+    if (success) {
+      this.broadcastToRoom(room.id, {
+        type: MessageType.GAME_STATE_UPDATE,
+        payload: { room },
+        timestamp: new Date()
+      });
+    } else {
+      this.sendToClient(ws, {
+        type: MessageType.ERROR,
+        payload: { message: '不能过牌' },
+        timestamp: new Date()
+      });
+    }
+  }
+
+  /**
+   * Handles client disconnect
+   */
+  private handleDisconnect(ws: WebSocket): void {
+    const playerId = this.clientPlayerMap.get(ws);
+    if (!playerId) return;
+
+    const room = this.roomManager.getPlayerRoom(playerId);
+    if (room) {
+      this.broadcastToRoom(room.id, {
+        type: MessageType.ROOM_UPDATE,
+        payload: { 
+          room,
+          message: `玩家 ${playerId} 断线`
+        },
+        timestamp: new Date()
+      });
+    }
+
+    this.clientPlayerMap.delete(ws);
+    this.playerClientMap.delete(playerId);
+  }
+
+  /**
+   * Sends message to a client
+   */
+  private sendToClient(ws: WebSocket, message: Message): void {
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(message));
+    }
+  }
+
+  /**
+   * Broadcasts message to all players in a room
+   */
+  private broadcastToRoom(roomId: string, message: Message): void {
+    const room = this.roomManager.getRoom(roomId);
+    if (!room) return;
+
+    for (const player of room.players) {
+      const ws = this.playerClientMap.get(player.id);
+      if (ws) {
+        this.sendToClient(ws, message);
+      }
+    }
+  }
+
+  /**
+   * Starts the server
+   */
+  async start(port: number): Promise<void> {
+    return new Promise((resolve) => {
+      this.server.listen(port, '0.0.0.0', () => {
+        const address = this.server.address();
+        if (address && typeof address !== 'string') {
+          console.log(`\n🎮 斗地主游戏服务器已启动！`);
+          console.log(`📡 局域网地址: http://0.0.0.0:${address.port}`);
+          console.log(`🌐 请在其他设备上访问: http://<你的IP地址>:${address.port}`);
+          console.log(`\n💡 提示: 使用 ipconfig (Windows) 或 ifconfig (Mac/Linux) 查看你的IP地址\n`);
+        }
+        resolve();
+      });
+    });
+  }
+
+  /**
+   * Stops the server
+   */
+  stop(): void {
+    this.wss.close();
+    this.server.close();
+    console.log('🛑 服务器已停止');
+  }
+}

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>连接测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .box {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .success {
+            color: #28a745;
+            font-weight: bold;
+        }
+        .error {
+            color: #dc3545;
+            font-weight: bold;
+        }
+        .info {
+            color: #007bff;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        pre {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔧 斗地主游戏 - 连接测试</h1>
+    
+    <div class="box">
+        <h2>1. HTTP连接测试</h2>
+        <p id="httpStatus">测试中...</p>
+        <p class="success">✅ 如果你能看到这个页面，说明HTTP连接正常！</p>
+    </div>
+
+    <div class="box">
+        <h2>2. WebSocket连接测试</h2>
+        <p id="wsStatus">等待测试...</p>
+        <button onclick="testWebSocket()">测试WebSocket连接</button>
+    </div>
+
+    <div class="box">
+        <h2>3. 服务器信息</h2>
+        <p id="serverInfo">加载中...</p>
+    </div>
+
+    <div class="box">
+        <h2>4. 你的设备信息</h2>
+        <pre id="deviceInfo"></pre>
+    </div>
+
+    <div class="box">
+        <h2>5. 访问地址</h2>
+        <p>当前访问地址: <span class="info" id="currentUrl"></span></p>
+        <p>如果你是从其他设备访问的，说明局域网连接正常！</p>
+    </div>
+
+    <div class="box">
+        <h2>✅ 测试通过后</h2>
+        <p><a href="/">点击这里进入游戏</a></p>
+    </div>
+
+    <script>
+        // Display current URL
+        document.getElementById('currentUrl').textContent = window.location.href;
+
+        // Display device info
+        const deviceInfo = {
+            'User Agent': navigator.userAgent,
+            '屏幕分辨率': `${screen.width} x ${screen.height}`,
+            '浏览器语言': navigator.language,
+            '在线状态': navigator.onLine ? '在线' : '离线',
+            '访问时间': new Date().toLocaleString('zh-CN')
+        };
+        
+        let infoText = '';
+        for (const [key, value] of Object.entries(deviceInfo)) {
+            infoText += `${key}: ${value}\n`;
+        }
+        document.getElementById('deviceInfo').textContent = infoText;
+
+        // Test HTTP connection
+        fetch('/api/info')
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('httpStatus').innerHTML = 
+                    `<span class="success">✅ HTTP连接成功！</span><br>` +
+                    `服务器名称: ${data.name}<br>` +
+                    `在线玩家: ${data.players}<br>` +
+                    `活跃房间: ${data.rooms}`;
+            })
+            .catch(err => {
+                document.getElementById('httpStatus').innerHTML = 
+                    `<span class="error">❌ HTTP连接失败: ${err.message}</span>`;
+            });
+
+        // Test WebSocket connection
+        function testWebSocket() {
+            const statusEl = document.getElementById('wsStatus');
+            statusEl.innerHTML = '<span class="info">⏳ 正在连接WebSocket...</span>';
+            
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}`;
+            
+            try {
+                const ws = new WebSocket(wsUrl);
+                
+                ws.onopen = () => {
+                    statusEl.innerHTML = '<span class="success">✅ WebSocket连接成功！游戏可以正常运行。</span>';
+                    ws.close();
+                };
+                
+                ws.onerror = (error) => {
+                    statusEl.innerHTML = '<span class="error">❌ WebSocket连接失败！可能是防火墙阻止。</span>';
+                };
+                
+                ws.onclose = () => {
+                    console.log('WebSocket closed');
+                };
+                
+                // Timeout after 5 seconds
+                setTimeout(() => {
+                    if (ws.readyState !== WebSocket.OPEN) {
+                        ws.close();
+                        statusEl.innerHTML = '<span class="error">❌ WebSocket连接超时！请检查防火墙设置。</span>';
+                    }
+                }, 5000);
+                
+            } catch (error) {
+                statusEl.innerHTML = `<span class="error">❌ WebSocket错误: ${error.message}</span>`;
+            }
+        }
+
+        // Auto test WebSocket on load
+        setTimeout(testWebSocket, 1000);
+
+        // Get server info
+        fetch('/api/info')
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('serverInfo').innerHTML = `
+                    <p><strong>服务器名称:</strong> ${data.name}</p>
+                    <p><strong>版本:</strong> ${data.version}</p>
+                    <p><strong>当前在线玩家:</strong> ${data.players}</p>
+                    <p><strong>活跃房间数:</strong> ${data.rooms}</p>
+                `;
+            })
+            .catch(err => {
+                document.getElementById('serverInfo').innerHTML = 
+                    `<span class="error">无法获取服务器信息</span>`;
+            });
+    </script>
+</body>
+</html>
