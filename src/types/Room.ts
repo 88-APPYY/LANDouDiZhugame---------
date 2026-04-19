@@ -16,8 +16,12 @@ export enum RoomStatus {
  */
 export interface Room {
   id: string;
+  name: string;           // 自定义房间名
+  password: string;       // 房间密码（空字符串表示无密码）
+  hasPassword: boolean;   // 是否有密码（用于列表显示时不暴露密码）
   players: Player[];
   status: RoomStatus;
   gameState: GameState | null;
   createdAt: Date;
+  maxPlayers: number;     // 最大玩家数（默认3）
 }

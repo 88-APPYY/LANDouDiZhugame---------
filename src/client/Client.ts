@@ -51,6 +51,12 @@ export class Client {
       case MessageType.ROOM_UPDATE:
         this.handleRoomUpdate(message);
         break;
+      case MessageType.ROOM_LIST:
+        this.handleRoomList(message);
+        break;
+      case MessageType.RECONNECT_SUCCESS:
+        this.handleReconnectSuccess(message);
+        break;
       case MessageType.START_GAME:
         this.handleGameStart(message);
         break;
@@ -67,19 +73,82 @@ export class Client {
   }
 
   /**
+   * Handles room list response
+   */
+  private handleRoomList(message: Message): void {
+    const rooms = message.payload.rooms;
+    
+    console.log('\n📋 房间列表:');
+    console.log('─────────────────────────────────────');
+    
+    if (rooms.length === 0) {
+      console.log('  暂无房间，请创建一个新房间');
+    } else {
+      rooms.forEach((room: any, index: number) => {
+        const lockIcon = room.hasPassword ? '🔒' : '🔓';
+        const statusText = this.getStatusText(room.status);
+        
+        console.log(`  ${index + 1}. ${lockIcon} ${room.name}`);
+        console.log(`     房间ID: ${room.id}`);
+        console.log(`     状态: ${statusText}`);
+        console.log(`     玩家: ${room.players.length}/${room.maxPlayers}`);
+        console.log('');
+      });
+    }
+    
+    console.log('─────────────────────────────────────');
+  }
+
+  /**
+   * Handles reconnect success
+   */
+  private handleReconnectSuccess(message: Message): void {
+    this.currentRoom = message.payload.room;
+    
+    console.log('\n🔄 重连成功！');
+    console.log(`💬 ${message.payload.message}`);
+    
+    if (this.currentRoom?.gameState) {
+      console.log('\n当前游戏状态:');
+      this.displayGameState();
+    } else if (this.currentRoom) {
+      console.log(`房间: ${this.currentRoom.name}`);
+      console.log(`玩家数: ${this.currentRoom.players.length}/${this.currentRoom.maxPlayers}`);
+    }
+  }
+
+  /**
+   * Gets status text
+   */
+  private getStatusText(status: string): string {
+    const statusMap: Record<string, string> = {
+      'waiting': '等待中',
+      'bidding': '叫地主中',
+      'playing': '游戏中',
+      'finished': '已结束'
+    };
+    return statusMap[status] || status;
+  }
+
+  /**
    * Handles room update
    */
   private handleRoomUpdate(message: Message): void {
     this.currentRoom = message.payload.room;
     if (!this.currentRoom) return;
     
+    const lockIcon = this.currentRoom.hasPassword ? '🔒' : '🔓';
+    
     console.log('\n📋 房间状态更新:');
+    console.log(`房间名: ${this.currentRoom.name} ${lockIcon}`);
     console.log(`房间ID: ${this.currentRoom.id}`);
-    console.log(`玩家数: ${this.currentRoom.players.length}/3`);
+    console.log(`状态: ${this.getStatusText(this.currentRoom.status)}`);
+    console.log(`玩家数: ${this.currentRoom.players.length}/${this.currentRoom.maxPlayers}`);
     console.log('玩家列表:');
     this.currentRoom.players.forEach((p, i) => {
       const host = p.isHost ? ' [房主]' : '';
-      console.log(`  ${i + 1}. ${p.name}${host}`);
+      const connected = p.isConnected ? ' ✓' : ' (断线)';
+      console.log(`  ${i + 1}. ${p.name}${host}${connected}`);
     });
     
     if (message.payload.message) {
@@ -211,14 +280,18 @@ export class Client {
   }
 
   /**
-   * Creates a room
+   * Creates a room with optional name and password
+   * @param roomName - 自定义房间名
+   * @param password - 房间密码
    */
-  createRoom(): void {
+  createRoom(roomName?: string, password?: string): void {
     this.networkManager.sendMessage({
       type: MessageType.CREATE_ROOM,
       payload: {
         playerId: this.playerId,
-        playerName: this.playerName
+        playerName: this.playerName,
+        roomName,
+        password
       },
       timestamp: new Date()
     });
@@ -226,19 +299,75 @@ export class Client {
   }
 
   /**
-   * Joins a room
+   * Joins a room with optional password
+   * @param roomId - 房间ID
+   * @param password - 房间密码（可选）
    */
-  joinRoom(roomId: string): void {
+  joinRoom(roomId: string, password?: string): void {
     this.networkManager.sendMessage({
       type: MessageType.JOIN_ROOM,
       payload: {
         roomId,
         playerId: this.playerId,
-        playerName: this.playerName
+        playerName: this.playerName,
+        password
       },
       timestamp: new Date()
     });
     console.log(`📤 正在加入房间 ${roomId}...`);
+  }
+
+  /**
+   * Requests room list
+   */
+  listRooms(): void {
+    this.networkManager.sendMessage({
+      type: MessageType.LIST_ROOMS,
+      payload: {},
+      timestamp: new Date()
+    });
+    console.log('📤 正在获取房间列表...');
+  }
+
+  /**
+   * Quick join an available room
+   */
+  quickJoin(): void {
+    this.networkManager.sendMessage({
+      type: MessageType.QUICK_JOIN,
+      payload: {
+        playerId: this.playerId,
+        playerName: this.playerName
+      },
+      timestamp: new Date()
+    });
+    console.log('📤 正在快速加入房间...');
+  }
+
+  /**
+   * Attempts to reconnect
+   */
+  reconnect(): void {
+    this.networkManager.sendMessage({
+      type: MessageType.RECONNECT,
+      payload: {
+        playerId: this.playerId
+      },
+      timestamp: new Date()
+    });
+    console.log('📤 正在尝试重连...');
+  }
+
+  /**
+   * Requests state sync
+   */
+  syncState(): void {
+    this.networkManager.sendMessage({
+      type: MessageType.SYNC_STATE,
+      payload: {},
+      timestamp: new Date()
+    });
+    console.log('📤 正在同步游戏状态...');
   }
 
   /**
@@ -299,8 +428,12 @@ export class Client {
   startInteractive(): void {
     console.log('\n欢迎来到斗地主游戏！');
     console.log('可用命令:');
-    console.log('  create - 创建房间');
-    console.log('  join <房间ID> - 加入房间');
+    console.log('  list - 查看房间列表');
+    console.log('  create [房间名] [密码] - 创建房间（房间名和密码可选）');
+    console.log('  join <房间ID> [密码] - 加入房间（密码可选）');
+    console.log('  quick - 快速加入可用房间');
+    console.log('  reconnect - 尝试重新连接');
+    console.log('  sync - 同步游戏状态');
     console.log('  start - 开始游戏 (房主)');
     console.log('  bid - 叫地主');
     console.log('  pass - 不叫/不出');
@@ -313,15 +446,29 @@ export class Client {
       const command = parts[0];
 
       switch (command) {
+        case 'list':
+          this.listRooms();
+          break;
         case 'create':
-          this.createRoom();
+          // create [房间名] [密码]
+          this.createRoom(parts[1], parts[2]);
           break;
         case 'join':
+          // join <房间ID> [密码]
           if (parts[1]) {
-            this.joinRoom(parts[1]);
+            this.joinRoom(parts[1], parts[2]);
           } else {
-            console.log('用法: join <房间ID>');
+            console.log('用法: join <房间ID> [密码]');
           }
+          break;
+        case 'quick':
+          this.quickJoin();
+          break;
+        case 'reconnect':
+          this.reconnect();
+          break;
+        case 'sync':
+          this.syncState();
           break;
         case 'start':
           this.startGame();
