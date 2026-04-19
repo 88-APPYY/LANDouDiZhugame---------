@@ -11,21 +11,93 @@ export class RoomManager {
   /**
    * Creates a new game room
    * @param hostId - ID of the player creating the room
+   * @param roomName - 自定义房间名（可选，默认自动生成）
+   * @param password - 房间密码（可选，空字符串表示无密码）
    * @returns Created room
    */
-  createRoom(hostId: string): Room {
+  createRoom(hostId: string, roomName?: string, password?: string): Room {
     const roomId = uuidv4();
+    const pwd = password || '';
     
     const room: Room = {
       id: roomId,
+      name: roomName || `房间_${roomId.substring(0, 8)}`,
+      password: pwd,
+      hasPassword: pwd.length > 0,
       players: [],
       status: RoomStatus.WAITING,
       gameState: null,
-      createdAt: new Date()
+      createdAt: new Date(),
+      maxPlayers: 3
     };
 
     this.rooms.set(roomId, room);
     return room;
+  }
+
+  /**
+   * 获取房间列表（用于客户端显示，不包含密码）
+   * @returns 房间列表数组
+   */
+  getRoomList(): Omit<Room, 'password'>[] {
+    return Array.from(this.rooms.values()).map(room => ({
+      id: room.id,
+      name: room.name,
+      hasPassword: room.hasPassword,
+      players: room.players.map(p => ({
+        id: p.id,
+        name: p.name,
+        hand: [],
+        role: p.role,
+        isHost: p.isHost,
+        isConnected: p.isConnected,
+        score: p.score
+      })),
+      status: room.status,
+      gameState: null,  // 列表中不包含游戏状态详情
+      createdAt: room.createdAt,
+      maxPlayers: room.maxPlayers
+    }));
+  }
+
+  /**
+   * 验证房间密码
+   * @param roomId - 房间ID
+   * @param password - 输入的密码
+   * @returns 密码是否正确
+   */
+  verifyRoomPassword(roomId: string, password: string): boolean {
+    const room = this.rooms.get(roomId);
+    if (!room) {
+      return false;
+    }
+    // 如果房间没有密码，直接返回true
+    if (!room.hasPassword) {
+      return true;
+    }
+    return room.password === password;
+  }
+
+  /**
+   * 快速加入一个可用房间
+   * @param playerId - 玩家ID
+   * @param playerName - 玩家名称
+   * @returns 加入的房间，如果没有可用房间则返回null
+   */
+  quickJoinRoom(playerId: string, playerName: string): Room | null {
+    // 查找等待状态且未满的房间
+    for (const room of this.rooms.values()) {
+      if (room.status === RoomStatus.WAITING && room.players.length < room.maxPlayers) {
+        // 优先加入没有密码的房间
+        if (!room.hasPassword) {
+          const success = this.joinRoom(room.id, playerId, playerName);
+          if (success) {
+            return room;
+          }
+        }
+      }
+    }
+    return null;
   }
 
   /**
@@ -197,6 +269,38 @@ export class RoomManager {
   getRoomStatus(roomId: string): RoomStatus | null {
     const room = this.rooms.get(roomId);
     return room ? room.status : null;
+  }
+
+  /**
+   * Loads existing rooms (for persistence recovery)
+   * @param rooms - Array of rooms to load
+   */
+  loadRooms(rooms: Room[]): void {
+    for (const room of rooms) {
+      // 检查房间ID是否已存在
+      if (!this.rooms.has(room.id)) {
+        this.rooms.set(room.id, room);
+        
+        // 建立玩家-房间映射
+        for (const player of room.players) {
+          this.playerRoomMap.set(player.id, room.id);
+        }
+        
+        console.log(`📂 加载房间: ${room.name} (${room.id})`);
+      }
+    }
+  }
+
+  /**
+   * Updates an existing room (for persistence)
+   * @param roomId - Room ID
+   * @param updates - Partial room data to update
+   */
+  updateRoom(roomId: string, updates: Partial<Room>): void {
+    const room = this.rooms.get(roomId);
+    if (room) {
+      Object.assign(room, updates);
+    }
   }
 }
 

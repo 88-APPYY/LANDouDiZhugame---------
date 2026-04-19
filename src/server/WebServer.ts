@@ -92,6 +92,12 @@ export class WebServer {
       case MessageType.JOIN_ROOM:
         this.handleJoinRoom(ws, message);
         break;
+      case MessageType.LIST_ROOMS:
+        this.handleListRooms(ws);
+        break;
+      case MessageType.QUICK_JOIN:
+        this.handleQuickJoin(ws, message);
+        break;
       case MessageType.LEAVE_ROOM:
         this.handleLeaveRoom(ws);
         break;
@@ -107,6 +113,9 @@ export class WebServer {
       case MessageType.PASS:
         this.handlePass(ws);
         break;
+      case MessageType.SYNC_STATE:
+        this.handleSyncState(ws);
+        break;
     }
   }
 
@@ -114,27 +123,44 @@ export class WebServer {
    * Handles room creation
    */
   private handleCreateRoom(ws: WebSocket, message: Message): void {
-    const { playerId, playerName } = message.payload;
+    const { playerId, playerName, roomName, password } = message.payload;
     
-    const room = this.roomManager.createRoom(playerId);
+    const room = this.roomManager.createRoom(playerId, roomName, password);
     this.roomManager.joinRoom(room.id, playerId, playerName);
     this.clientPlayerMap.set(ws, playerId);
     this.playerClientMap.set(playerId, ws);
 
+    // 移除密码后发送
+    const roomResponse = {
+      ...room,
+      password: undefined
+    };
+
     this.sendToClient(ws, {
       type: MessageType.ROOM_UPDATE,
-      payload: { room },
+      payload: { room: roomResponse },
       timestamp: new Date()
     });
 
-    console.log(`🏠 房间已创建: ${room.id}, 玩家: ${playerName}`);
+    console.log(`🏠 房间已创建: ${room.name} (${room.id}), 玩家: ${playerName}`);
   }
 
   /**
    * Handles player joining room
    */
   private handleJoinRoom(ws: WebSocket, message: Message): void {
-    const { roomId, playerId, playerName } = message.payload;
+    const { roomId, playerId, playerName, password } = message.payload;
+
+    // 验证密码
+    const isPasswordValid = this.roomManager.verifyRoomPassword(roomId, password || '');
+    if (!isPasswordValid) {
+      this.sendToClient(ws, {
+        type: MessageType.ERROR,
+        payload: { message: '密码错误或房间不存在' },
+        timestamp: new Date()
+      });
+      return;
+    }
 
     const success = this.roomManager.joinRoom(roomId, playerId, playerName);
     
@@ -143,20 +169,114 @@ export class WebServer {
       this.playerClientMap.set(playerId, ws);
       const room = this.roomManager.getRoom(roomId);
       
+      // 移除密码后发送
+      const roomResponse = {
+        ...room,
+        password: undefined
+      };
+      
       this.broadcastToRoom(roomId, {
         type: MessageType.ROOM_UPDATE,
-        payload: { room },
+        payload: { room: roomResponse },
         timestamp: new Date()
       });
 
-      console.log(`👤 玩家加入房间: ${playerName} -> ${roomId}`);
+      console.log(`👤 玩家加入房间: ${playerName} -> ${room?.name} (${roomId})`);
     } else {
       this.sendToClient(ws, {
         type: MessageType.ERROR,
-        payload: { message: '加入房间失败' },
+        payload: { message: '加入房间失败（房间已满或玩家已在房间中）' },
         timestamp: new Date()
       });
     }
+  }
+
+  /**
+   * Handles listing rooms
+   */
+  private handleListRooms(ws: WebSocket): void {
+    const roomList = this.roomManager.getRoomList();
+    
+    this.sendToClient(ws, {
+      type: MessageType.ROOM_LIST,
+      payload: { rooms: roomList },
+      timestamp: new Date()
+    });
+
+    console.log(`📋 发送房间列表`);
+  }
+
+  /**
+   * Handles quick join
+   */
+  private handleQuickJoin(ws: WebSocket, message: Message): void {
+    const { playerId, playerName } = message.payload;
+    
+    const room = this.roomManager.quickJoinRoom(playerId, playerName);
+    
+    if (room) {
+      this.clientPlayerMap.set(ws, playerId);
+      this.playerClientMap.set(playerId, ws);
+      
+      // 移除密码后发送
+      const roomResponse = {
+        ...room,
+        password: undefined
+      };
+      
+      this.broadcastToRoom(room.id, {
+        type: MessageType.ROOM_UPDATE,
+        payload: { room: roomResponse },
+        timestamp: new Date()
+      });
+
+      console.log(`⚡ 快速加入成功: ${playerName} -> ${room.name}`);
+    } else {
+      this.sendToClient(ws, {
+        type: MessageType.ERROR,
+        payload: { message: '没有可用的房间，请创建一个新房间' },
+        timestamp: new Date()
+      });
+    }
+  }
+
+  /**
+   * Handles sync state
+   */
+  private handleSyncState(ws: WebSocket): void {
+    const playerId = this.clientPlayerMap.get(ws);
+    if (!playerId) {
+      this.sendToClient(ws, {
+        type: MessageType.ERROR,
+        payload: { message: '未找到玩家信息' },
+        timestamp: new Date()
+      });
+      return;
+    }
+
+    const room = this.roomManager.getPlayerRoom(playerId);
+    if (!room) {
+      this.sendToClient(ws, {
+        type: MessageType.ERROR,
+        payload: { message: '玩家不在任何房间中' },
+        timestamp: new Date()
+      });
+      return;
+    }
+
+    // 移除密码后发送
+    const roomResponse = {
+      ...room,
+      password: undefined
+    };
+
+    this.sendToClient(ws, {
+      type: MessageType.GAME_STATE_UPDATE,
+      payload: { room: roomResponse },
+      timestamp: new Date()
+    });
+
+    console.log(`📊 同步游戏状态给玩家: ${playerId}`);
   }
 
   /**
