@@ -3,8 +3,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>斗地主 - 多人在线游戏</title>
+    <title>斗地主 - 经典扑克对战</title>
     <style>
+        :root {
+            /* 斗地主主题色 - 经典牌桌配色 */
+            --table-green: #0d5c2e;
+            --table-green-dark: #0a4a24;
+            --table-green-light: #1a7c3d;
+            --gold: #ffd700;
+            --gold-dark: #b8860b;
+            --red-primary: #dc2626;
+            --red-dark: #991b1b;
+            --red-light: #fca5a5;
+            --card-white: #ffffff;
+            --card-red: #dc2626;
+            --card-black: #1f2937;
+            --bg-dark: #0f172a;
+            --bg-medium: #1e293b;
+            --bg-light: #334155;
+            --text-light: #f8fafc;
+            --text-muted: #94a3b8;
+            --shadow: rgba(0, 0, 0, 0.4);
+            --glow-gold: rgba(255, 215, 0, 0.4);
+            --glow-red: rgba(220, 38, 38, 0.4);
+        }
+
         * {
             margin: 0;
             padding: 0;
@@ -12,114 +35,689 @@
         }
 
         body {
-            font-family: 'Microsoft YaHei', Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Microsoft YaHei', 'PingFang SC', Arial, sans-serif;
+            background: linear-gradient(180deg, var(--bg-dark) 0%, var(--bg-medium) 100%);
             min-height: 100vh;
             display: flex;
             justify-content: center;
             align-items: center;
             padding: 20px;
+            position: relative;
+            overflow-x: hidden;
         }
 
+        /* 牌桌纹理背景 */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(circle at 30% 70%, rgba(13, 92, 46, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 70% 30%, rgba(255, 215, 0, 0.1) 0%, transparent 40%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* 装饰元素 - 扑克牌 */
+        .decoration-card {
+            position: fixed;
+            opacity: 0.08;
+            font-size: 120px;
+            z-index: 0;
+            pointer-events: none;
+            font-weight: bold;
+        }
+
+        .decoration-card.c1 { top: 5%; left: 5%; transform: rotate(-20deg); color: var(--card-red); }
+        .decoration-card.c2 { top: 5%; right: 5%; transform: rotate(15deg); color: var(--card-black); }
+        .decoration-card.c3 { bottom: 5%; left: 10%; transform: rotate(25deg); color: var(--gold); }
+        .decoration-card.c4 { bottom: 5%; right: 10%; transform: rotate(-15deg); color: var(--card-red); }
+
+        /* 主容器 */
         .container {
-            background: white;
-            border-radius: 20px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            background: linear-gradient(145deg, rgba(30, 41, 59, 0.98) 0%, rgba(15, 23, 42, 0.98) 100%);
+            border-radius: 24px;
+            box-shadow: 
+                0 25px 80px var(--shadow),
+                0 0 0 1px rgba(255, 215, 0, 0.15),
+                inset 0 1px 0 rgba(255, 255, 255, 0.05);
             max-width: 1200px;
             width: 100%;
             padding: 30px;
+            position: relative;
+            z-index: 1;
+            border: 2px solid transparent;
+            background-clip: padding-box;
         }
 
-        h1 {
+        .container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border-radius: 22px;
+            padding: 2px;
+            background: linear-gradient(135deg, var(--gold) 0%, var(--table-green) 50%, var(--red-primary) 100%);
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            pointer-events: none;
+        }
+
+        /* 标题样式 - 斗地主特色 */
+        .game-title {
             text-align: center;
-            color: #667eea;
-            margin-bottom: 30px;
-            font-size: 2.5em;
+            margin-bottom: 35px;
+            position: relative;
+        }
+
+        .game-title h1 {
+            font-size: 3.5em;
+            color: var(--gold);
+            text-shadow: 
+                0 0 15px var(--glow-gold),
+                0 0 30px var(--glow-gold),
+                3px 3px 0 var(--red-dark);
+            letter-spacing: 8px;
+            margin-bottom: 12px;
+            font-weight: 900;
+        }
+
+        .game-title .subtitle {
+            color: var(--text-muted);
+            font-size: 1.1em;
+            letter-spacing: 2px;
+        }
+
+        /* 标题装饰 - 扑克花色 */
+        .game-title::before,
+        .game-title::after {
+            content: '♠ ♥ ♦ ♣';
+            position: absolute;
+            font-size: 1.2em;
+            color: var(--gold);
+            opacity: 0.6;
+            letter-spacing: 10px;
+        }
+
+        .game-title::before {
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .game-title::after {
+            bottom: -25px;
+            left: 50%;
+            transform: translateX(-50%);
         }
 
         .screen {
             display: none;
+            animation: fadeIn 0.4s ease;
         }
 
         .screen.active {
             display: block;
         }
 
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 输入组样式 */
         .input-group {
-            margin-bottom: 20px;
+            margin-bottom: 22px;
+            position: relative;
         }
 
-        label {
+        .input-group label {
             display: block;
-            margin-bottom: 8px;
-            color: #333;
-            font-weight: bold;
+            margin-bottom: 10px;
+            color: var(--text-light);
+            font-weight: 600;
+            font-size: 1em;
         }
 
-        input, button {
+        .input-group .input-wrapper {
+            position: relative;
+        }
+
+        .input-group input,
+        .input-group select {
             width: 100%;
-            padding: 12px;
+            padding: 16px 20px;
             font-size: 16px;
-            border: 2px solid #ddd;
-            border-radius: 8px;
+            border: 2px solid rgba(255, 215, 0, 0.2);
+            border-radius: 14px;
+            background: rgba(15, 23, 42, 0.8);
+            color: var(--text-light);
+            transition: all 0.3s ease;
+        }
+
+        .input-group input:focus,
+        .input-group select:focus {
+            outline: none;
+            border-color: var(--gold);
+            box-shadow: 0 0 20px var(--glow-gold);
+            background: rgba(15, 23, 42, 0.95);
+        }
+
+        .input-group input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .input-group .input-hint {
+            font-size: 0.85em;
+            color: var(--text-muted);
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* 输入验证状态 */
+        .input-group .input-error {
+            border-color: var(--red-primary) !important;
+            box-shadow: 0 0 15px var(--glow-red) !important;
+        }
+
+        .input-group .input-success {
+            border-color: var(--table-green) !important;
+            box-shadow: 0 0 15px rgba(13, 92, 46, 0.4) !important;
+        }
+
+        .input-group .error-message {
+            color: var(--red-primary);
+            font-size: 0.85em;
+            margin-top: 6px;
+            display: none;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .input-group .error-message.visible {
+            display: flex;
+        }
+
+        /* 按钮样式 - 斗地主特色 */
+        .btn {
+            padding: 16px 32px;
+            font-size: 16px;
+            border: none;
+            border-radius: 14px;
+            cursor: pointer;
+            font-weight: 700;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            transition: left 0.6s ease;
+        }
+
+        .btn:hover::before {
+            left: 100%;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%);
+            color: var(--bg-dark);
+            box-shadow: 0 5px 20px var(--glow-gold);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 30px var(--glow-gold);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, var(--red-primary) 0%, var(--red-dark) 100%);
+            color: white;
+            box-shadow: 0 5px 20px var(--glow-red);
+        }
+
+        .btn-danger:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 30px var(--glow-red);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, var(--table-green) 0%, var(--table-green-dark) 100%);
+            color: white;
+            box-shadow: 0 5px 20px rgba(13, 92, 46, 0.4);
+        }
+
+        .btn-success:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 30px rgba(13, 92, 46, 0.5);
+        }
+
+        .btn:disabled {
+            background: linear-gradient(135deg, #4b5563 0%, #374151 100%);
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+            opacity: 0.6;
+        }
+
+        .btn-full {
+            width: 100%;
+            margin-top: 12px;
+        }
+
+        /* 按钮组 */
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .btn-group .btn {
+            flex: 1;
+        }
+
+        /* 刷新按钮 */
+        .btn-refresh {
+            padding: 10px 18px;
+            font-size: 13px;
+            background: transparent;
+            border: 1px solid rgba(255, 215, 0, 0.4);
+            color: var(--gold);
+            border-radius: 10px;
+            cursor: pointer;
             transition: all 0.3s;
         }
 
-        input:focus {
-            outline: none;
-            border-color: #667eea;
+        .btn-refresh:hover {
+            background: rgba(255, 215, 0, 0.1);
+            border-color: var(--gold);
         }
 
-        button {
-            background: #667eea;
-            color: white;
-            border: none;
+        /* 欢迎消息框 */
+        .welcome-box {
+            background: linear-gradient(135deg, rgba(255, 215, 0, 0.12) 0%, rgba(13, 92, 46, 0.12) 100%);
+            border: 1px solid rgba(255, 215, 0, 0.25);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 28px;
+            text-align: center;
+        }
+
+        .welcome-box p {
+            color: var(--text-light);
+            font-size: 1.15em;
+        }
+
+        .welcome-box strong {
+            color: var(--gold);
+            font-size: 1.3em;
+        }
+
+        /* 房间列表容器 - 牌桌风格 */
+        .room-list-container {
+            background: linear-gradient(145deg, rgba(13, 92, 46, 0.3) 0%, rgba(10, 74, 36, 0.4) 100%);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+            border: 1px solid rgba(255, 215, 0, 0.2);
+            max-height: 320px;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .room-list-container::before {
+            content: '';
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            right: 8px;
+            bottom: 8px;
+            border: 2px dashed rgba(255, 215, 0, 0.15);
+            border-radius: 12px;
+            pointer-events: none;
+        }
+
+        .room-list-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 215, 0, 0.25);
+        }
+
+        .room-list-header h3 {
+            color: var(--gold);
+            font-size: 1.15em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .room-list-empty {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-muted);
+        }
+
+        .room-list-empty .icon {
+            font-size: 4em;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+
+        .room-list-empty .empty-title {
+            font-size: 1.2em;
+            color: var(--text-light);
+            margin-bottom: 10px;
+        }
+
+        .room-list-empty .empty-hint {
+            font-size: 0.9em;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        /* 房间项 - 卡片样式 */
+        .room-item {
+            background: linear-gradient(145deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.9) 100%);
+            border-radius: 14px;
+            padding: 18px;
+            margin-bottom: 12px;
             cursor: pointer;
-            font-weight: bold;
-            margin-top: 10px;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+            position: relative;
         }
 
-        button:hover {
-            background: #5568d3;
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        .room-item:last-child {
+            margin-bottom: 0;
         }
 
-        button:disabled {
-            background: #ccc;
-            cursor: not-allowed;
-            transform: none;
+        .room-item:hover {
+            background: linear-gradient(145deg, rgba(30, 41, 59, 1) 0%, rgba(15, 23, 42, 1) 100%);
+            border-color: var(--gold);
+            transform: translateX(5px);
+            box-shadow: -5px 0 20px rgba(255, 215, 0, 0.15);
         }
 
-        .room-info {
-            background: #f8f9fa;
-            padding: 20px;
-            border-radius: 10px;
-            margin-bottom: 20px;
+        .room-item.selected {
+            border-color: var(--table-green-light);
+            background: linear-gradient(145deg, rgba(26, 124, 61, 0.2) 0%, rgba(13, 92, 46, 0.3) 100%);
+            box-shadow: 0 0 20px rgba(26, 124, 61, 0.3);
         }
 
+        .room-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .room-item-name {
+            font-weight: 700;
+            color: var(--text-light);
+            font-size: 1.1em;
+        }
+
+        .room-item-id {
+            font-family: 'Courier New', monospace;
+            color: var(--gold);
+            background: rgba(255, 215, 0, 0.15);
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-size: 0.9em;
+            font-weight: 600;
+        }
+
+        .room-item-info {
+            display: flex;
+            gap: 15px;
+            font-size: 0.9em;
+            flex-wrap: wrap;
+        }
+
+        .room-item-info span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-muted);
+        }
+
+        .room-item-status {
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: 700;
+        }
+
+        .status-waiting {
+            background: rgba(26, 124, 61, 0.25);
+            color: #4ade80;
+        }
+
+        .status-playing {
+            background: rgba(220, 38, 38, 0.25);
+            color: #f87171;
+        }
+
+        .room-lock {
+            position: absolute;
+            top: 18px;
+            right: 18px;
+            font-size: 1.3em;
+            color: var(--gold);
+        }
+
+        .room-players {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            color: var(--text-muted);
+        }
+
+        .room-players .count {
+            font-weight: 700;
+            color: var(--gold);
+        }
+
+        .room-players .full {
+            color: var(--red-primary);
+        }
+
+        /* 房间信息卡片 */
+        .card-container {
+            background: linear-gradient(145deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.9) 100%);
+            border-radius: 18px;
+            padding: 28px;
+            margin-bottom: 24px;
+            border: 1px solid rgba(255, 215, 0, 0.2);
+            position: relative;
+        }
+
+        .card-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--red-primary), var(--gold), var(--table-green));
+            border-radius: 18px 18px 0 0;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 22px;
+            padding-bottom: 18px;
+            border-bottom: 1px solid rgba(255, 215, 0, 0.2);
+        }
+
+        .card-title {
+            color: var(--gold);
+            font-size: 1.35em;
+            font-weight: 700;
+        }
+
+        .room-id-badge {
+            background: linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%);
+            color: var(--bg-dark);
+            padding: 10px 24px;
+            border-radius: 24px;
+            font-weight: 700;
+            font-family: 'Courier New', monospace;
+            font-size: 1.1em;
+            box-shadow: 0 4px 20px var(--glow-gold);
+        }
+
+        .room-stats {
+            display: flex;
+            gap: 40px;
+            margin-bottom: 24px;
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stat-value {
+            font-size: 2.2em;
+            font-weight: 900;
+            color: var(--gold);
+        }
+
+        .stat-label {
+            color: var(--text-muted);
+            font-size: 0.9em;
+        }
+
+        /* 玩家列表 */
         .players-list {
             list-style: none;
         }
 
-        .players-list li {
-            padding: 10px;
-            background: white;
-            margin: 5px 0;
-            border-radius: 5px;
+        .player-item {
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 10px;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            transition: all 0.3s;
+            border: 1px solid transparent;
+        }
+
+        .player-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .player-item:hover {
+            background: rgba(15, 23, 42, 0.8);
+            border-color: rgba(255, 215, 0, 0.2);
+        }
+
+        .player-item.selected {
+            border-color: var(--table-green-light);
+            background: rgba(26, 124, 61, 0.15);
+        }
+
+        .player-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .player-avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.3em;
+            color: var(--bg-dark);
+            font-weight: 700;
+            box-shadow: 0 4px 15px var(--glow-gold);
+        }
+
+        .player-avatar.farmer {
+            background: linear-gradient(135deg, var(--table-green) 0%, var(--table-green-dark) 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(13, 92, 46, 0.4);
+        }
+
+        .player-details {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .player-name {
+            color: var(--text-light);
+            font-weight: 600;
+            font-size: 1.05em;
+        }
+
+        .player-status {
+            font-size: 0.85em;
+            color: var(--text-muted);
+        }
+
+        .player-status.disconnected {
+            color: var(--red-primary);
+        }
+
+        .player-badges {
+            display: flex;
+            gap: 8px;
         }
 
         .badge {
-            background: #667eea;
-            color: white;
-            padding: 3px 10px;
-            border-radius: 12px;
-            font-size: 12px;
+            padding: 6px 14px;
+            border-radius: 16px;
+            font-size: 0.85em;
+            font-weight: 700;
         }
 
+        .badge-host {
+            background: linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%);
+            color: var(--bg-dark);
+        }
+
+        .badge-landlord {
+            background: linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%);
+            color: var(--bg-dark);
+        }
+
+        .badge-farmer {
+            background: linear-gradient(135deg, var(--table-green) 0%, var(--table-green-dark) 100%);
+            color: white;
+        }
+
+        /* 游戏区域 - 牌桌风格 */
         .game-area {
             display: grid;
             grid-template-columns: 1fr 2fr 1fr;
@@ -127,121 +725,588 @@
             margin: 20px 0;
         }
 
-        .player-area {
-            background: #f8f9fa;
-            padding: 15px;
-            border-radius: 10px;
-        }
-
-        .player-area h3 {
-            margin-bottom: 10px;
-            color: #667eea;
-        }
-
-        .center-area {
-            background: #e9ecef;
+        .opponent-area {
+            background: linear-gradient(145deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.9) 100%);
+            border-radius: 16px;
             padding: 20px;
-            border-radius: 10px;
+            border: 1px solid rgba(255, 215, 0, 0.15);
             text-align: center;
         }
 
-        .hand {
+        .opponent-header {
             display: flex;
-            flex-wrap: wrap;
-            gap: 5px;
-            margin-top: 10px;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
         }
 
+        .opponent-name {
+            color: var(--text-light);
+            font-weight: 600;
+            font-size: 1.1em;
+        }
+
+        .opponent-cards {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 2px;
+            margin-bottom: 12px;
+        }
+
+        .card-back {
+            width: 40px;
+            height: 60px;
+            background: linear-gradient(135deg, var(--red-primary) 0%, var(--red-dark) 100%);
+            border-radius: 6px;
+            border: 2px solid var(--gold-dark);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card-back::before {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            right: 3px;
+            bottom: 3px;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            border-radius: 4px;
+        }
+
+        .card-back::after {
+            content: '♠♥';
+            position: absolute;
+            font-size: 0.8em;
+            color: var(--gold);
+            opacity: 0.5;
+        }
+
+        .opponent-stats {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            font-size: 0.9em;
+            color: var(--text-muted);
+        }
+
+        .opponent-role {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            font-weight: 700;
+        }
+
+        /* 中间牌桌区域 */
+        .center-area {
+            background: linear-gradient(135deg, var(--table-green) 0%, var(--table-green-dark) 100%);
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+            position: relative;
+            box-shadow: 
+                inset 0 0 40px rgba(0, 0, 0, 0.4),
+                0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .center-area::before {
+            content: '';
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            bottom: 12px;
+            border: 3px solid rgba(255, 215, 0, 0.2);
+            border-radius: 16px;
+            pointer-events: none;
+        }
+
+        .center-area::after {
+            content: '';
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            bottom: 20px;
+            border: 1px dashed rgba(255, 215, 0, 0.15);
+            border-radius: 12px;
+            pointer-events: none;
+        }
+
+        .current-turn-info {
+            background: rgba(0, 0, 0, 0.35);
+            padding: 12px 28px;
+            border-radius: 25px;
+            color: var(--text-light);
+            margin-bottom: 25px;
+            display: inline-block;
+            font-weight: 600;
+            backdrop-filter: blur(10px);
+        }
+
+        .current-turn-info .player-name {
+            color: var(--gold);
+            font-weight: 700;
+        }
+
+        .last-play-area {
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 14px;
+            padding: 25px;
+            margin-bottom: 18px;
+        }
+
+        .last-play-area h4 {
+            color: rgba(248, 250, 252, 0.8);
+            margin-bottom: 15px;
+            font-size: 1em;
+            font-weight: 600;
+        }
+
+        .played-cards {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        /* 我的手牌区域 */
+        .my-hand-area {
+            background: linear-gradient(145deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%);
+            border-radius: 18px;
+            padding: 24px;
+            border: 1px solid rgba(255, 215, 0, 0.2);
+            margin-top: 24px;
+        }
+
+        .my-hand-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+
+        .my-hand-title {
+            color: var(--gold);
+            font-weight: 700;
+            font-size: 1.15em;
+        }
+
+        .my-role-badge {
+            padding: 6px 18px;
+            border-radius: 18px;
+            font-weight: 700;
+            font-size: 0.95em;
+        }
+
+        .hand-container {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            min-height: 110px;
+            padding: 15px;
+        }
+
+        .hand-empty {
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100px;
+            font-size: 1.1em;
+        }
+
+        /* 卡牌样式 */
         .card {
-            width: 60px;
-            height: 90px;
-            background: white;
-            border: 2px solid #ddd;
-            border-radius: 8px;
+            width: 68px;
+            height: 104px;
+            background: linear-gradient(135deg, #fff 0%, #f1f5f9 100%);
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
             display: flex;
             flex-direction: column;
             justify-content: center;
             align-items: center;
             cursor: pointer;
-            transition: all 0.2s;
-            font-size: 14px;
-            font-weight: bold;
+            transition: all 0.2s ease;
+            font-size: 16px;
+            font-weight: 700;
+            position: relative;
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.15);
+            user-select: none;
         }
 
         .card:hover {
             transform: translateY(-10px);
-            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
+            border-color: var(--gold);
         }
 
         .card.selected {
-            transform: translateY(-15px);
-            border-color: #667eea;
-            background: #f0f4ff;
+            transform: translateY(-25px);
+            border-color: var(--gold);
+            box-shadow: 
+                0 15px 35px rgba(255, 215, 0, 0.4),
+                0 0 0 4px rgba(255, 215, 0, 0.25);
+            background: linear-gradient(135deg, #fffbeb 0%, #fff 100%);
+        }
+
+        .card.selected::after {
+            content: '✓';
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            background: var(--table-green);
+            color: white;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 13px;
+            font-weight: 700;
+            box-shadow: 0 2px 8px rgba(13, 92, 46, 0.4);
         }
 
         .card.red {
-            color: #dc3545;
+            color: var(--card-red);
         }
 
         .card.black {
-            color: #212529;
+            color: var(--card-black);
         }
 
-        .actions {
+        .card .suit-top {
+            position: absolute;
+            top: 6px;
+            left: 10px;
+            font-size: 15px;
+        }
+
+        .card .rank-center {
+            font-size: 22px;
+        }
+
+        .card .suit-bottom {
+            position: absolute;
+            bottom: 6px;
+            right: 10px;
+            font-size: 15px;
+            transform: rotate(180deg);
+        }
+
+        /* 大小王特殊样式 */
+        .card.joker {
+            background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+            border-color: var(--gold);
+        }
+
+        .card.joker .rank-center {
+            font-size: 14px;
+        }
+
+        .card.joker-big {
+            background: linear-gradient(135deg, var(--red-primary) 0%, var(--gold) 100%);
+            color: white;
+            border-color: var(--gold);
+        }
+
+        /* 操作按钮组 */
+        .action-buttons {
             display: flex;
+            gap: 18px;
+            margin-top: 24px;
+            justify-content: center;
+        }
+
+        .action-buttons .btn {
+            min-width: 130px;
+            padding: 18px 36px;
+            font-size: 1.1em;
+        }
+
+        .bid-buttons {
+            display: flex;
+            gap: 18px;
+            margin-top: 24px;
+            justify-content: center;
+        }
+
+        .bid-buttons .btn {
+            min-width: 110px;
+            padding: 14px 28px;
+        }
+
+        /* 消息框 */
+        .message-box {
+            padding: 16px 28px;
+            border-radius: 12px;
+            margin: 12px 0;
+            text-align: center;
+            font-weight: 600;
+            animation: slideIn 0.35s ease;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message-box.error {
+            background: rgba(220, 38, 38, 0.2);
+            color: #f87171;
+            border: 1px solid rgba(220, 38, 38, 0.3);
+        }
+
+        .message-box.success {
+            background: rgba(26, 124, 61, 0.2);
+            color: #4ade80;
+            border: 1px solid rgba(26, 124, 61, 0.3);
+        }
+
+        .message-box.info {
+            background: rgba(255, 215, 0, 0.2);
+            color: var(--gold);
+            border: 1px solid rgba(255, 215, 0, 0.3);
+        }
+
+        /* Toast 提示 */
+        .toast-container {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .toast {
+            padding: 16px 28px;
+            border-radius: 12px;
+            color: white;
+            font-weight: 600;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+            animation: toastSlideIn 0.4s ease;
+            display: flex;
+            align-items: center;
             gap: 10px;
-            margin-top: 20px;
+            min-width: 250px;
         }
 
-        .actions button {
-            flex: 1;
+        @keyframes toastSlideIn {
+            from { opacity: 0; transform: translateX(120px); }
+            to { opacity: 1; transform: translateX(0); }
         }
 
-        .message {
-            padding: 15px;
-            border-radius: 8px;
-            margin: 10px 0;
+        .toast.toast-out {
+            animation: toastSlideOut 0.4s ease forwards;
+        }
+
+        @keyframes toastSlideOut {
+            from { opacity: 1; transform: translateX(0); }
+            to { opacity: 0; transform: translateX(120px); }
+        }
+
+        .toast-success {
+            background: linear-gradient(135deg, var(--table-green) 0%, var(--table-green-dark) 100%);
+        }
+
+        .toast-error {
+            background: linear-gradient(135deg, var(--red-primary) 0%, var(--red-dark) 100%);
+        }
+
+        .toast-info {
+            background: linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%);
+            color: var(--bg-dark);
+        }
+
+        /* 游戏结束界面 */
+        .result-screen {
             text-align: center;
+            padding: 50px;
         }
 
-        .message.error {
-            background: #f8d7da;
-            color: #721c24;
+        .result-icon {
+            font-size: 6em;
+            margin-bottom: 25px;
+            animation: bounce 1s ease infinite;
         }
 
-        .message.success {
-            background: #d4edda;
-            color: #155724;
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
         }
 
-        .message.info {
-            background: #d1ecf1;
-            color: #0c5460;
+        .result-title {
+            font-size: 3.2em;
+            margin-bottom: 25px;
+            font-weight: 900;
         }
 
-        .last-play {
-            background: white;
-            padding: 15px;
-            border-radius: 10px;
-            margin: 10px 0;
+        .result-title.winner {
+            color: var(--gold);
+            text-shadow: 0 0 30px var(--glow-gold);
         }
 
-        .game-result {
-            text-align: center;
-            padding: 30px;
+        .result-title.loser {
+            color: var(--red-primary);
+            text-shadow: 0 0 30px var(--glow-red);
         }
 
-        .game-result h2 {
-            font-size: 3em;
+        .result-details {
+            background: rgba(15, 23, 42, 0.7);
+            border-radius: 18px;
+            padding: 35px;
+            margin-bottom: 35px;
+            border: 1px solid rgba(255, 215, 0, 0.2);
+        }
+
+        .result-details h3 {
+            color: var(--gold);
             margin-bottom: 20px;
+            font-size: 1.3em;
         }
 
-        .winner {
-            color: #28a745;
+        .result-stats {
+            display: flex;
+            justify-content: center;
+            gap: 50px;
+            margin-top: 25px;
+        }
+
+        .stat-box {
+            text-align: center;
+        }
+
+        .stat-box .value {
+            font-size: 2.8em;
+            font-weight: 900;
+            color: var(--gold);
+        }
+
+        .stat-box .label {
+            color: var(--text-muted);
+            margin-top: 8px;
+            font-size: 0.95em;
+        }
+
+        /* 密码弹窗 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(5px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: linear-gradient(145deg, rgba(30, 41, 59, 0.98) 0%, rgba(15, 23, 42, 0.98) 100%);
+            border-radius: 20px;
+            padding: 35px;
+            max-width: 420px;
+            width: 90%;
+            border: 2px solid rgba(255, 215, 0, 0.3);
+            box-shadow: 0 25px 80px rgba(0, 0, 0, 0.5);
+            animation: modalSlideIn 0.4s ease;
+        }
+
+        @keyframes modalSlideIn {
+            from { opacity: 0; transform: scale(0.9) translateY(-20px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .modal h3 {
+            color: var(--gold);
+            margin-bottom: 25px;
+            text-align: center;
+            font-size: 1.4em;
+        }
+
+        /* 确认对话框 */
+        .confirm-modal .modal {
+            max-width: 380px;
+        }
+
+        .confirm-modal .confirm-message {
+            color: var(--text-light);
+            text-align: center;
+            margin-bottom: 25px;
+            line-height: 1.6;
+        }
+
+        .confirm-modal .confirm-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+        }
+
+        .confirm-modal .confirm-buttons .btn {
+            min-width: 100px;
+        }
+
+        /* 加载状态 */
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255, 215, 0, 0.3);
+            border-radius: 50%;
+            border-top-color: var(--gold);
+            animation: spin 0.8s ease-in-out infinite;
+            margin-right: 8px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+        }
+
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 5px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 215, 0, 0.4);
+            border-radius: 5px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 215, 0, 0.6);
         }
 
         .loser {
-            color: #dc3545;
+            color: var(--red-primary);
         }
 
         @media (max-width: 768px) {
@@ -250,53 +1315,160 @@
             }
             
             .card {
-                width: 50px;
-                height: 75px;
-                font-size: 12px;
+                width: 55px;
+                height: 85px;
+                font-size: 13px;
+            }
+
+            .game-title h1 {
+                font-size: 2em;
+            }
+
+            .room-stats {
+                gap: 20px;
+            }
+
+            .result-stats {
+                flex-direction: column;
+                gap: 20px;
             }
         }
     </style>
 </head>
 <body>
+    <!-- 装饰元素 - 扑克牌 -->
+    <div class="decoration-card c1">♠A</div>
+    <div class="decoration-card c2">♥K</div>
+    <div class="decoration-card c3">♦Q</div>
+    <div class="decoration-card c4">♣J</div>
+
+    <!-- Toast 容器 -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- 主容器 -->
     <div class="container">
-        <h1>🎮 斗地主</h1>
+        <!-- 标题 -->
+        <div class="game-title">
+            <h1>🎴 斗地主</h1>
+            <div class="subtitle">三人对战 · 经典棋牌</div>
+        </div>
 
         <!-- 登录界面 -->
         <div id="loginScreen" class="screen active">
             <div class="input-group">
-                <label for="playerName">请输入你的名字：</label>
-                <input type="text" id="playerName" placeholder="输入昵称" maxlength="20">
+                <label for="playerName">👤 请输入你的昵称：</label>
+                <div class="input-wrapper">
+                    <input type="text" id="playerName" placeholder="输入昵称（2-20个字符）" maxlength="20" onkeypress="if(event.key === 'Enter') login()" oninput="validatePlayerName(this)">
+                </div>
+                <div class="input-hint">💡 昵称将在游戏中显示给其他玩家</div>
+                <div class="error-message" id="playerNameError">
+                    <span>⚠️</span>
+                    <span id="playerNameErrorText">昵称不能为空</span>
+                </div>
             </div>
-            <button onclick="login()">进入游戏</button>
+            <button class="btn btn-primary btn-full" onclick="login()">🚀 进入游戏大厅</button>
         </div>
 
         <!-- 大厅界面 -->
         <div id="lobbyScreen" class="screen">
-            <div class="message info">
+            <!-- 欢迎消息 -->
+            <div class="welcome-box">
                 <p>欢迎，<strong id="welcomeName"></strong>！</p>
+                <div class="input-hint">创建房间或加入其他玩家的房间开始游戏</div>
             </div>
-            <div class="input-group">
-                <label for="roomId">房间ID（加入房间时填写）：</label>
-                <input type="text" id="roomId" placeholder="输入房间ID">
+
+            <!-- 房间列表 -->
+            <div class="room-list-container" id="roomListContainer">
+                <div class="room-list-header">
+                    <h3>🏠 游戏房间列表</h3>
+                    <button class="btn-refresh" onclick="refreshRoomList()">🔄 刷新</button>
+                </div>
+                <div id="roomList" style="min-height: 50px;">
+                    <div class="room-list-empty">
+                        <div class="icon">🔍</div>
+                        <div class="empty-title">暂无可用房间</div>
+                        <div class="empty-hint">点击下方"创建房间"创建一个新房间<br>或等待其他玩家创建房间</div>
+                    </div>
+                </div>
             </div>
-            <div class="actions">
-                <button onclick="createRoom()">创建房间</button>
-                <button onclick="joinRoom()">加入房间</button>
+
+            <!-- 创建房间 -->
+            <div class="card-container">
+                <div class="card-title">🎲 创建新房间</div>
+                <div class="input-group">
+                    <label for="createRoomName">房间名称（可选）：</label>
+                    <input type="text" id="createRoomName" placeholder="为你的房间取个名字（最多20字）" maxlength="20" oninput="validateRoomName(this)">
+                    <div class="input-hint">💡 不填则默认为"房间_房间号"</div>
+                </div>
+                <div class="input-group">
+                    <label for="createRoomPassword">房间密码（可选）：</label>
+                    <input type="password" id="createRoomPassword" placeholder="设置密码保护房间（最多16位）" maxlength="16">
+                    <div class="input-hint">💡 留空则创建公开房间，任何人都可加入</div>
+                </div>
+                <button class="btn btn-primary btn-full" onclick="createRoom()">➕ 创建房间</button>
+            </div>
+
+            <!-- 加入选中的房间 -->
+            <div class="card-container" id="joinRoomContainer" style="display:none;">
+                <div class="card-title">🎮 加入选中的房间</div>
+                <div class="welcome-box" id="selectedRoomInfo" style="margin-bottom: 20px;">
+                    <p><strong id="selectedRoomName">未选择房间</strong></p>
+                    <p class="input-hint" id="selectedRoomHint">请从上方列表选择一个房间</p>
+                </div>
+                <div class="input-group" id="passwordInputGroup" style="display:none;">
+                    <label for="joinRoomPassword">🔒 房间密码：</label>
+                    <input type="password" id="joinRoomPassword" placeholder="输入房间密码" onkeypress="if(event.key === 'Enter') joinSelectedRoom()">
+                </div>
+                <div class="btn-group">
+                    <button class="btn btn-success" id="joinRoomBtn" onclick="joinSelectedRoom()" disabled>🚀 加入房间</button>
+                    <button class="btn btn-danger" onclick="cancelRoomSelection()">✖ 取消选择</button>
+                </div>
+            </div>
+
+            <!-- 手动输入房间ID -->
+            <div class="card-container">
+                <div class="card-title">📝 手动输入房间ID</div>
+                <div class="input-group">
+                    <label for="manualRoomId">房间ID：</label>
+                    <input type="text" id="manualRoomId" placeholder="输入6位数字房间ID（如：123456）" maxlength="6" oninput="validateRoomId(this)" onkeypress="if(event.key === 'Enter') joinRoomManually()">
+                    <div class="input-hint">💡 房间ID是6位数字，房主会显示在房间信息中</div>
+                    <div class="error-message" id="roomIdError">
+                        <span>⚠️</span>
+                        <span id="roomIdErrorText">请输入6位数字房间ID</span>
+                    </div>
+                </div>
+                <button class="btn btn-success btn-full" onclick="joinRoomManually()">➡️ 直接加入</button>
             </div>
         </div>
 
         <!-- 房间等待界面 -->
         <div id="roomScreen" class="screen">
-            <div class="room-info">
-                <h2>房间信息</h2>
-                <p>房间ID: <strong id="currentRoomId"></strong></p>
-                <p>玩家数量: <span id="playerCount">0</span>/3</p>
-                <h3>玩家列表：</h3>
+            <div class="card-container">
+                <div class="card-header">
+                    <div class="card-title">🏠 房间信息</div>
+                    <div class="room-id-badge" id="currentRoomId"></div>
+                </div>
+                <div class="room-stats">
+                    <div class="stat-item">
+                        <div class="stat-value" id="playerCount">0</div>
+                        <div class="stat-label">玩家数量</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="roomStatus">等待中</div>
+                        <div class="stat-label">房间状态</div>
+                    </div>
+                </div>
+                <h4 style="color: var(--text-light); margin-bottom: 12px;">👥 玩家列表：</h4>
                 <ul id="playersList" class="players-list"></ul>
+                <div style="margin-top: 15px; padding: 12px; background: rgba(255, 215, 0, 0.1); border-radius: 10px;">
+                    <p style="color: var(--text-muted); font-size: 0.9em;">
+                        💡 <span id="roomHintText">等待其他玩家加入（需要3人才能开始游戏）</span>
+                    </p>
+                </div>
             </div>
-            <div class="actions">
-                <button id="startGameBtn" onclick="startGame()" disabled>开始游戏</button>
-                <button onclick="leaveRoom()">离开房间</button>
+            <div class="btn-group">
+                <button class="btn btn-success" id="startGameBtn" onclick="startGame()" disabled>🎮 开始游戏</button>
+                <button class="btn btn-danger" onclick="confirmLeaveRoom()">🚪 离开房间</button>
             </div>
         </div>
 
@@ -304,56 +1476,118 @@
         <div id="gameScreen" class="screen">
             <div class="game-area">
                 <!-- 左侧玩家 -->
-                <div class="player-area">
-                    <h3 id="leftPlayerName">玩家2</h3>
-                    <p>手牌数: <span id="leftPlayerCards">17</span></p>
-                    <p id="leftPlayerRole"></p>
+                <div class="opponent-area">
+                    <div class="opponent-header">
+                        <div class="player-avatar farmer" id="leftPlayerAvatar">2</div>
+                        <div class="opponent-name" id="leftPlayerName">玩家2</div>
+                    </div>
+                    <div class="opponent-cards" id="leftPlayerCards"></div>
+                    <div class="opponent-stats">
+                        <span id="leftPlayerRole" class="opponent-role badge-farmer">👨‍🌾 农民</span>
+                        <span>手牌: <strong id="leftPlayerCardCount">17</strong></span>
+                    </div>
                 </div>
 
-                <!-- 中间区域 -->
+                <!-- 中间牌桌区域 -->
                 <div class="center-area">
-                    <h3>当前回合</h3>
-                    <p id="currentTurn">等待开始...</p>
-                    <div id="lastPlay" class="last-play" style="display:none;">
-                        <h4>上家出牌：</h4>
-                        <div id="lastPlayCards" class="hand"></div>
+                    <div class="current-turn-info" id="currentTurnInfo">
+                        当前回合：<span class="player-name" id="currentTurn">等待开始...</span>
                     </div>
-                    <div id="gameMessage" class="message info" style="display:none;"></div>
+                    <div class="last-play-area" id="lastPlayArea" style="display:none;">
+                        <h4>上家出牌：</h4>
+                        <div class="played-cards" id="lastPlayCards"></div>
+                    </div>
+                    <div class="game-message-area">
+                        <div id="gameMessage" style="display:none;"></div>
+                    </div>
                 </div>
 
                 <!-- 右侧玩家 -->
-                <div class="player-area">
-                    <h3 id="rightPlayerName">玩家3</h3>
-                    <p>手牌数: <span id="rightPlayerCards">17</span></p>
-                    <p id="rightPlayerRole"></p>
+                <div class="opponent-area">
+                    <div class="opponent-header">
+                        <div class="player-avatar farmer" id="rightPlayerAvatar">3</div>
+                        <div class="opponent-name" id="rightPlayerName">玩家3</div>
+                    </div>
+                    <div class="opponent-cards" id="rightPlayerCards"></div>
+                    <div class="opponent-stats">
+                        <span id="rightPlayerRole" class="opponent-role badge-farmer">👨‍🌾 农民</span>
+                        <span>手牌: <strong id="rightPlayerCardCount">17</strong></span>
+                    </div>
                 </div>
             </div>
 
             <!-- 我的手牌 -->
-            <div class="player-area">
-                <h3>我的手牌 <span id="myRole"></span></h3>
-                <div id="myHand" class="hand"></div>
+            <div class="my-hand-area">
+                <div class="my-hand-header">
+                    <div class="my-hand-title">🃏 我的手牌</div>
+                    <span id="myRoleBadge" class="my-role-badge badge-farmer">👨‍🌾 农民</span>
+                </div>
+                <div class="hand-container" id="myHand"></div>
             </div>
 
             <!-- 操作按钮 -->
-            <div id="biddingActions" class="actions" style="display:none;">
-                <button onclick="bid('bid')">叫地主</button>
-                <button onclick="bid('pass')">不叫</button>
-                <button onclick="bid('grab')">抢地主</button>
+            <div id="biddingActions" class="bid-buttons" style="display:none;">
+                <button class="btn btn-primary" onclick="bid('bid')">🃏 叫地主</button>
+                <button class="btn btn-danger" onclick="bid('pass')">✖ 不叫</button>
+                <button class="btn btn-success" onclick="bid('grab')">👑 抢地主</button>
             </div>
 
-            <div id="playingActions" class="actions" style="display:none;">
-                <button onclick="playCards()">出牌</button>
-                <button onclick="pass()">不出</button>
+            <div id="playingActions" class="action-buttons" style="display:none;">
+                <button class="btn btn-primary" onclick="playCards()">🎴 出牌</button>
+                <button class="btn btn-danger" onclick="pass()">✖ 不出</button>
             </div>
         </div>
 
         <!-- 游戏结束界面 -->
         <div id="resultScreen" class="screen">
-            <div class="game-result">
-                <h2 id="resultTitle"></h2>
-                <p id="resultDetails"></p>
-                <button onclick="backToLobby()">返回大厅</button>
+            <div class="result-screen">
+                <div class="result-icon" id="resultIcon">🏆</div>
+                <h2 class="result-title" id="resultTitle"></h2>
+                <div class="result-details">
+                    <h3>📊 游戏结果</h3>
+                    <div class="result-stats">
+                        <div class="stat-box">
+                            <div class="value" id="resultWinner">地主</div>
+                            <div class="label">获胜方</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="value" id="resultMultiplier">1</div>
+                            <div class="label">倍数</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="value" id="resultBombCount">0</div>
+                            <div class="label">炸弹数</div>
+                        </div>
+                    </div>
+                </div>
+                <button class="btn btn-primary" onclick="backToLobby()">🏠 返回大厅</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 密码弹窗 -->
+    <div class="modal-overlay" id="passwordModal">
+        <div class="modal">
+            <h3>🔒 此房间需要密码</h3>
+            <div class="input-group">
+                <label for="modalPassword">请输入房间密码：</label>
+                <input type="password" id="modalPassword" placeholder="输入密码" onkeypress="if(event.key === 'Enter') submitModalPassword()">
+            </div>
+            <div class="btn-group">
+                <button class="btn btn-primary" onclick="submitModalPassword()">确认</button>
+                <button class="btn btn-danger" onclick="closePasswordModal()">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 确认对话框 -->
+    <div class="modal-overlay confirm-modal" id="confirmModal">
+        <div class="modal">
+            <h3 id="confirmTitle">确认操作</h3>
+            <p class="confirm-message" id="confirmMessage">确定要执行此操作吗？</p>
+            <div class="confirm-buttons">
+                <button class="btn btn-primary" id="confirmYesBtn" onclick="confirmModalYes()">确定</button>
+                <button class="btn btn-danger" onclick="closeConfirmModal()">取消</button>
             </div>
         </div>
     </div>
