@@ -7,6 +7,15 @@ import { GameManager } from '../managers/GameManager';
 import { Message, MessageType, BidType, RoomStatus } from '../types';
 
 /**
+ * Saved player state for reconnection
+ */
+interface SavedPlayerState {
+  playerId: string;
+  roomId: string;
+  disconnectTime: number;
+}
+
+/**
  * Web-based game server with WebSocket support
  */
 export class WebServer {
@@ -17,6 +26,10 @@ export class WebServer {
   private gameManager: GameManager;
   private clientPlayerMap: Map<WebSocket, string> = new Map();
   private playerClientMap: Map<string, WebSocket> = new Map();
+  
+  // 断线玩家状态保存
+  private disconnectedPlayers: Map<string, SavedPlayerState> = new Map(); // playerId -> state
+  private readonly RECONNECT_TIMEOUT = 5 * 60 * 1000; // 5分钟重连超时
 
   constructor() {
     this.app = express();
@@ -27,6 +40,9 @@ export class WebServer {
     
     this.setupExpress();
     this.setupWebSocket();
+    
+    // 启动定期清理超时的断线状态
+    this.startCleanupInterval();
   }
 
   /**
@@ -116,6 +132,30 @@ export class WebServer {
       case MessageType.SYNC_STATE:
         this.handleSyncState(ws);
         break;
+      case MessageType.RECONNECT:
+        this.handleReconnect(ws, message);
+        break;
+    }
+  }
+
+  /**
+   * Handles reconnection request
+   */
+  private handleReconnect(ws: WebSocket, message: Message): void {
+    const { playerId } = message.payload;
+    
+    console.log(`🔄 收到重连请求: playerId=${playerId}`);
+    
+    const success = this.attemptReconnect(playerId, ws);
+    
+    if (!success) {
+      this.sendToClient(ws, {
+        type: MessageType.ERROR,
+        payload: { 
+          message: '重连失败，请重新加入房间' 
+        },
+        timestamp: new Date()
+      });
     }
   }
 
@@ -446,16 +486,32 @@ export class WebServer {
 
     const room = this.roomManager.getPlayerRoom(playerId);
     if (room) {
+      // 更新玩家连接状态
+      const player = room.players.find(p => p.id === playerId);
+      if (player) {
+        player.isConnected = false;
+      }
+      
+      // 保存断线状态用于重连
+      this.savePlayerForReconnect(playerId, room.id);
+      
+      // 通知其他玩家
+      const roomResponse = {
+        ...room,
+        password: undefined
+      };
+      
       this.broadcastToRoom(room.id, {
         type: MessageType.ROOM_UPDATE,
         payload: { 
-          room,
-          message: `玩家 ${playerId} 断线`
+          room: roomResponse,
+          message: `玩家 ${player?.name || playerId} 断线，等待重连...`
         },
         timestamp: new Date()
       });
     }
 
+    // 从当前连接映射移除
     this.clientPlayerMap.delete(ws);
     this.playerClientMap.delete(playerId);
   }
@@ -503,11 +559,119 @@ export class WebServer {
   }
 
   /**
+   * Starts cleanup interval for expired reconnection states
+   */
+  private startCleanupInterval(): void {
+    setInterval(() => {
+      const now = Date.now();
+      const expiredIds: string[] = [];
+      
+      for (const [playerId, state] of this.disconnectedPlayers.entries()) {
+        if (now - state.disconnectTime > this.RECONNECT_TIMEOUT) {
+          expiredIds.push(playerId);
+        }
+      }
+      
+      for (const playerId of expiredIds) {
+        this.disconnectedPlayers.delete(playerId);
+        console.log(`🧹 清理过期的断线状态: playerId=${playerId}`);
+      }
+    }, 60000); // 每分钟检查一次
+  }
+
+  /**
    * Stops the server
    */
   stop(): void {
     this.wss.close();
     this.server.close();
     console.log('🛑 服务器已停止');
+  }
+
+  /**
+   * Saves player state for reconnection
+   * @param playerId - Player ID
+   * @param roomId - Room ID
+   */
+  private savePlayerForReconnect(playerId: string, roomId: string): void {
+    this.disconnectedPlayers.set(playerId, {
+      playerId,
+      roomId,
+      disconnectTime: Date.now()
+    });
+    
+    console.log(`💾 保存玩家断线状态: playerId=${playerId}, roomId=${roomId}`);
+  }
+
+  /**
+   * Attempts to reconnect a player
+   * @param playerId - Player ID
+   * @param ws - New WebSocket connection
+   * @returns true if reconnection successful
+   */
+  private attemptReconnect(playerId: string, ws: WebSocket): boolean {
+    const savedState = this.disconnectedPlayers.get(playerId);
+    
+    if (!savedState) {
+      console.log(`⚠️  未找到断线状态: playerId=${playerId}`);
+      return false;
+    }
+    
+    // 检查是否超时
+    const now = Date.now();
+    if (now - savedState.disconnectTime > this.RECONNECT_TIMEOUT) {
+      this.disconnectedPlayers.delete(playerId);
+      console.log(`⏰ 重连超时: playerId=${playerId}`);
+      return false;
+    }
+    
+    // 获取房间
+    const room = this.roomManager.getRoom(savedState.roomId);
+    if (!room) {
+      this.disconnectedPlayers.delete(playerId);
+      console.log(`⚠️  房间不存在: roomId=${savedState.roomId}`);
+      return false;
+    }
+    
+    // 更新玩家连接状态
+    const player = room.players.find(p => p.id === playerId);
+    if (player) {
+      player.isConnected = true;
+    }
+    
+    // 更新映射
+    this.clientPlayerMap.set(ws, playerId);
+    this.playerClientMap.set(playerId, ws);
+    
+    // 从断线列表移除
+    this.disconnectedPlayers.delete(playerId);
+    
+    // 发送重连成功消息
+    const roomResponse = {
+      ...room,
+      password: undefined
+    };
+    
+    this.sendToClient(ws, {
+      type: MessageType.RECONNECT_SUCCESS,
+      payload: {
+        room: roomResponse,
+        message: '重连成功！'
+      },
+      timestamp: new Date()
+    });
+    
+    // 通知其他玩家
+    this.broadcastToRoom(room.id, {
+      type: MessageType.ROOM_UPDATE,
+      payload: {
+        room: roomResponse,
+        message: `玩家 ${player?.name || playerId} 已重新连接`
+      },
+      timestamp: new Date()
+    });
+    
+    console.log(`✅ 重连成功: playerId=${playerId}, roomId=${room.id}`);
+    return true;
   }
 }
