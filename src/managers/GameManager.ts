@@ -248,9 +248,19 @@ export class GameManager {
 
     // If 2 players pass, the last player who played gets control
     if (gameState.passCount >= 2) {
+      // Find the index of the player who played last
+      const lastPlayerId = gameState.lastPlay.playerId;
+      const lastPlayerIndex = room.players.findIndex(p => p.id === lastPlayerId);
+      
+      if (lastPlayerIndex !== -1) {
+        // Give control back to the player who played last
+        gameState.currentPlayerIndex = lastPlayerIndex;
+      }
+      
       gameState.lastPlay = null;
       gameState.passCount = 0;
-      // Current player keeps control (don't advance)
+      
+      console.log(`🎯 连续2次跳过，控制权交还给最后出牌的玩家: 索引=${lastPlayerIndex}`);
       return true;
     }
 
