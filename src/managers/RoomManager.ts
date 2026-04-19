@@ -7,6 +7,23 @@ import { v4 as uuidv4 } from 'uuid';
 export class RoomManager {
   private rooms: Map<string, Room> = new Map();
   private playerRoomMap: Map<string, string> = new Map(); // playerId -> roomId
+  private shortIdToFullId: Map<string, string> = new Map(); // 短ID -> 完整ID
+
+  /**
+   * Generates a short 6-digit room ID
+   * @returns 6-digit string ID
+   */
+  private generateShortId(): string {
+    // 生成6位数字ID
+    let id: string;
+    let attempts = 0;
+    do {
+      id = Math.floor(100000 + Math.random() * 900000).toString();
+      attempts++;
+    } while (this.shortIdToFullId.has(id) && attempts < 1000);
+    
+    return id;
+  }
 
   /**
    * Creates a new game room
@@ -16,12 +33,14 @@ export class RoomManager {
    * @returns Created room
    */
   createRoom(hostId: string, roomName?: string, password?: string): Room {
-    const roomId = uuidv4();
+    const fullId = uuidv4();
+    const shortId = this.generateShortId();
     const pwd = password || '';
     
     const room: Room = {
-      id: roomId,
-      name: roomName || `房间_${roomId.substring(0, 8)}`,
+      id: shortId, // 使用短ID作为房间ID
+      fullId: fullId, // 保存完整UUID用于内部跟踪
+      name: roomName || `房间_${shortId}`,
       password: pwd,
       hasPassword: pwd.length > 0,
       players: [],
@@ -31,7 +50,8 @@ export class RoomManager {
       maxPlayers: 3
     };
 
-    this.rooms.set(roomId, room);
+    this.rooms.set(shortId, room);
+    this.shortIdToFullId.set(shortId, fullId);
     return room;
   }
 
@@ -127,6 +147,10 @@ export class RoomManager {
       // Remove player mappings
       for (const player of room.players) {
         this.playerRoomMap.delete(player.id);
+      }
+      // Remove short ID mapping
+      if (room.id) {
+        this.shortIdToFullId.delete(room.id);
       }
       this.rooms.delete(roomId);
     }
